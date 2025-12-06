@@ -1,0 +1,148 @@
+# =============================================================================
+# Training Configuration for CT-Spider2V Phase 2
+# =============================================================================
+# Paper: "Computational Thinking for Multi-Modal Data Workflows"
+# Section 3.2: Fine-Tuning Architecture
+#
+# All hyperparameters below are directly from the paper's methodology.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Model Configuration
+# -----------------------------------------------------------------------------
+model:
+  name: "Qwen/Qwen2.5-Coder-7B-Instruct"
+  # Paper: "We fine-tune Qwen2.5-Coder-7B-Instruct, a decoder-only transformer
+  # (7B parameters, grouped-query attention, hidden dim 3584, vocab 151,936)"
+
+  max_seq_length: 8192
+  # Qwen2.5-Coder supports up to 128K context; we use 8192 for efficiency
+  # Paper: "Avg 1300 tokens per example (450 instruction + 850 output)"
+
+# -----------------------------------------------------------------------------
+# QLoRA Configuration (Paper Section 3.2, Equations 4-5)
+# -----------------------------------------------------------------------------
+# Equation 5: W' = W_frozen + (α/r)BA
+# where A ∈ ℝ^(r×k), B ∈ ℝ^(d×r)
+# -----------------------------------------------------------------------------
+qlora:
+  # 4-bit Quantization Settings
+  # Paper: "Base weights W ∈ ℝ^(d×k) quantized to NF4 format and frozen"
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"           # Normalized Float 4-bit
+  bnb_4bit_compute_dtype: "bfloat16"   # Compute in bf16 for stability
+  bnb_4bit_use_double_quant: true      # Nested quantization for memory savings
+
+  # LoRA Adapter Settings
+  # Paper: "rank r=16, scaling α=32... adds only ~7M trainable parameters (0.1%)"
+  lora_r: 16                           # Rank of decomposition matrices A, B
+  lora_alpha: 32                       # Scaling factor α in (α/r)BA
+  lora_dropout: 0.05                   # Paper: "LoRA dropout: p=0.05"
+
+  # Target Modules
+  # Paper: "For each attention projection, we add trainable decomposition"
+  target_modules:
+    - "q_proj"                         # Query projection
+    - "k_proj"                         # Key projection
+    - "v_proj"                         # Value projection
+    - "o_proj"                         # Output projection
+
+  # LoRA initialization
+  bias: "none"                         # No bias terms in LoRA
+  task_type: "CAUSAL_LM"               # Causal language modeling
+
+# -----------------------------------------------------------------------------
+# Training Configuration (Paper Section 3.2: Optimization)
+# -----------------------------------------------------------------------------
+training:
+  # Epochs and Batch Size
+  # Paper: "Training for 3 epochs... Batch size: 4 per device,
+  # gradient accumulation 4 steps (effective=16)"
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4       # Effective batch size = 4 * 4 = 16
+
+  # Learning Rate Schedule
+  # Paper: "Learning rate: η = 2×10^-4 with 100-step warmup"
+  learning_rate: 2.0e-4
+  warmup_steps: 100
+  lr_scheduler_type: "cosine"          # Cosine decay after warmup
+
+  # Gradient Clipping
+  # Paper: "Gradient clipping: max norm 1.0"
+  max_grad_norm: 1.0
+
+  # Mixed Precision
+  fp16: false
+  bf16: true                           # bfloat16 for A100 compatibility
+
+# -----------------------------------------------------------------------------
+# Optimizer Configuration (Paper Section 3.2: AdamW)
+# -----------------------------------------------------------------------------
+# Paper: "AdamW: β₁=0.9, β₂=0.999, weight decay λ=0.01"
+# -----------------------------------------------------------------------------
+optimizer:
+  name: "adamw_torch"                  # PyTorch AdamW implementation
+  betas: [0.9, 0.999]                  # (β₁, β₂) momentum parameters
+  weight_decay: 0.01                   # L2 regularization coefficient λ
+  eps: 1.0e-8                          # Numerical stability term
+
+# -----------------------------------------------------------------------------
+# Loss Configuration (Paper Section 3.2, Equation 6)
+# -----------------------------------------------------------------------------
+# Equation 6: L(θ) = -(1/T) Σ log p_θ(c_t | q, c_{<t})
+# Paper: "Loss computed only on code tokens (not instruction)"
+# -----------------------------------------------------------------------------
+loss:
+  type: "cross_entropy"
+  mask_instruction_tokens: true        # Critical: only compute loss on output
+  label_smoothing: 0.0                 # No smoothing (standard CE)
+  reduction: "mean"                    # Average over sequence length T
+
+# -----------------------------------------------------------------------------
+# Data Configuration
+# -----------------------------------------------------------------------------
+data:
+  # Paper: "75 total examples... Split: 60 train / 15 val / 20 test"
+  # Note: 60 + 15 + 20 = 95, but paper states 75 total. Using paper's split.
+  train_file: "data/processed/train.jsonl"
+  val_file: "data/processed/val.jsonl"
+  test_file: "data/processed/test.jsonl"
+
+  # Tokenization
+  max_length: 8192
+  padding: "max_length"
+  truncation: true
+
+# -----------------------------------------------------------------------------
+# Checkpointing & Logging
+# -----------------------------------------------------------------------------
+checkpointing:
+  output_dir: "experiments/baseline/checkpoints"
+  save_strategy: "epoch"
+  save_total_limit: 2                  # Keep best + last checkpoint
+  load_best_model_at_end: true
+  metric_for_best_model: "eval_loss"
+
+logging:
+  logging_dir: "experiments/baseline/logs"
+  logging_steps: 10
+  report_to: "wandb"                   # Options: wandb, tensorboard, none
+  run_name: "ct-spider2v-qlora"
+
+# -----------------------------------------------------------------------------
+# Inference Configuration (Paper Section 3.2: Inference)
+# -----------------------------------------------------------------------------
+# Paper: "Greedy decoding (T=0), max 2048 tokens, using Qwen chat template"
+# -----------------------------------------------------------------------------
+inference:
+  do_sample: false                     # Greedy decoding (temperature=0)
+  max_new_tokens: 2048
+  temperature: 0.0                     # T=0 per paper
+  use_chat_template: true              # Qwen chat template
+
+# -----------------------------------------------------------------------------
+# Reproducibility
+# -----------------------------------------------------------------------------
+seed: 42
+deterministic: true

@@ -1,0 +1,95 @@
+# =============================================================================
+# CT-Spider2V Phase 2: Fine-Tuning Requirements
+# =============================================================================
+# Paper: "Computational Thinking for Multi-Modal Data Workflows"
+# Section 3.2: Fine-Tuning Architecture
+#
+# These dependencies support QLoRA fine-tuning of Qwen2.5-Coder-7B-Instruct
+# on CT-agent outputs. Versions pinned for reproducibility.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Core Deep Learning Framework
+# -----------------------------------------------------------------------------
+torch>=2.1.0                 # PyTorch: autograd, tensor ops, training loops
+                             # Paper: "Gradients ∇_θL backpropagate through frozen
+                             # 4-bit weights into adapters, updating matrices A, B"
+
+# -----------------------------------------------------------------------------
+# Hugging Face Ecosystem (Model & Training)
+# -----------------------------------------------------------------------------
+transformers>=4.36.0         # Qwen2.5-Coder-7B-Instruct model loading
+                             # Paper: "decoder-only transformer (7B parameters,
+                             # grouped-query attention, hidden dim 3584, vocab 151,936)"
+
+peft>=0.7.0                  # Parameter-Efficient Fine-Tuning (LoRA implementation)
+                             # Paper Eq 5: W' = W_frozen + (α/r)BA
+                             # Provides: LoraConfig, get_peft_model, TaskType
+
+bitsandbytes>=0.41.0         # 4-bit NF4 quantization for QLoRA
+                             # Paper: "Base weights W ∈ ℝ^(d×k) quantized to NF4
+                             # format and frozen"
+                             # Note: Linux/CUDA required for full functionality
+
+accelerate>=0.25.0           # Distributed training utilities, device placement
+                             # Handles: mixed precision, gradient accumulation
+                             # Paper: "gradient accumulation 4 steps (effective=16)"
+
+datasets>=2.14.0             # Hugging Face datasets for data loading
+                             # Used for efficient data processing pipelines
+
+# -----------------------------------------------------------------------------
+# Tokenization
+# -----------------------------------------------------------------------------
+sentencepiece>=0.1.99        # Tokenizer backend for Qwen models
+tiktoken>=0.5.0              # Alternative tokenizer (Qwen uses tiktoken-based)
+
+# -----------------------------------------------------------------------------
+# Configuration & Utilities
+# -----------------------------------------------------------------------------
+pyyaml>=6.0                  # YAML config parsing (training_config.yaml, etc.)
+omegaconf>=2.3.0             # Structured configs with type checking
+
+tqdm>=4.66.0                 # Progress bars for training loops
+rich>=13.0.0                 # Enhanced terminal output, logging tables
+
+# -----------------------------------------------------------------------------
+# Experiment Tracking (Optional but Recommended)
+# -----------------------------------------------------------------------------
+wandb>=0.15.0                # Weights & Biases experiment tracking
+                             # Alternative: tensorboard>=2.14.0
+
+# -----------------------------------------------------------------------------
+# Numerical & Scientific
+# -----------------------------------------------------------------------------
+numpy>=1.24.0                # Array operations, data preprocessing
+scipy>=1.11.0                # Required by bitsandbytes for quantization
+
+# -----------------------------------------------------------------------------
+# Development & Testing
+# -----------------------------------------------------------------------------
+pytest>=7.4.0                # Unit testing framework
+pytest-cov>=4.1.0            # Test coverage reporting
+
+# -----------------------------------------------------------------------------
+# Type Checking (Development Only)
+# -----------------------------------------------------------------------------
+# mypy>=1.5.0                # Static type checking (optional)
+# types-PyYAML>=6.0.0        # Type stubs for PyYAML (optional)
+
+# =============================================================================
+# Installation Notes:
+# =============================================================================
+# 1. Create virtual environment:
+#    python -m venv venv && source venv/bin/activate
+#
+# 2. Install PyTorch with CUDA (adjust for your CUDA version):
+#    pip install torch --index-url https://download.pytorch.org/whl/cu118
+#
+# 3. Install remaining dependencies:
+#    pip install -r requirements.txt
+#
+# 4. Verify bitsandbytes (requires CUDA):
+#    python -c "import bitsandbytes as bnb; print(bnb.__version__)"
+#
+# =============================================================================
